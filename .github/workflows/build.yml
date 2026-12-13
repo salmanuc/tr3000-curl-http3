@@ -58,18 +58,56 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
+      - name: Prepare release notes
+        id: notes
+        run: |
+          cd tr3000-curl-http3/output
+          VER=$(ls curl-[0-9]*.apk | head -n1 | sed -E 's/^curl-([0-9][0-9.]*)-r[0-9]+\.apk$/\1/')
+          echo "version=$VER" >> "$GITHUB_OUTPUT"
+
+          BASE="https://github.com/${{ github.repository }}/releases/download/curl-http3-build-${{ github.run_number }}"
+          PKGS=(libopenssl3 libngtcp2 libnghttp3 libcurl4 curl)
+          FILES=()
+          for p in "${PKGS[@]}"; do
+            FILES+=("$(ls ${p}-[0-9]*.apk | head -n1)")
+          done
+
+          {
+            echo "Automated build of curl with HTTP/3 support for Cudy TR3000."
+            echo
+            echo "Target: mediatek/filogic"
+            echo "Architecture: aarch64_cortex-a53"
+            echo
+            echo "Verify compatibility with your router's firmware before installing."
+            echo
+            echo '```sh'
+            echo 'cd /tmp'
+            echo
+            for f in "${FILES[@]}"; do
+              echo "wget -O $f \\"
+              echo "  $BASE/$f"
+              echo
+            done
+            echo 'apk add --allow-untrusted \'
+            last=$(( ${#FILES[@]} - 1 ))
+            for i in "${!FILES[@]}"; do
+              if [ "$i" -lt "$last" ]; then
+                echo "  ./${FILES[$i]} \\"
+              else
+                echo "  ./${FILES[$i]}"
+              fi
+            done
+            echo '```'
+          } > "${{ runner.temp }}/release-notes.md"
+
+          cat "${{ runner.temp }}/release-notes.md"
+
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: curl-http3-build-${{ github.run_number }}
-          name: curl HTTP3 Build ${{ github.run_number }}
-          body: |
-            Automated build of curl with HTTP/3 support for Cudy TR3000.
-
-            Target: mediatek/filogic
-            Architecture: aarch64_cortex-a53
-
-            Verify compatibility with your router's firmware before installing.
+          name: curl ${{ steps.notes.outputs.version }} HTTP3
+          body_path: ${{ runner.temp }}/release-notes.md
           files: tr3000-curl-http3/output/*.apk
           fail_on_unmatched_files: true
           make_latest: true
