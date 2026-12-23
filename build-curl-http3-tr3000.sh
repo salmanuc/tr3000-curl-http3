@@ -21,7 +21,7 @@
 
 set -euo pipefail
 
-RELEASE="25.12.6"
+RELEASE="25.12.7"
 TARGET="mediatek"
 SUBTARGET="filogic"
 ARCH="aarch64_cortex-a53"
